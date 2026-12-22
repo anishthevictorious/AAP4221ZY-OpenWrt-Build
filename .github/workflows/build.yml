@@ -1,17 +1,17 @@
 name: Build Airtel AAP4221ZY (openwrt PR 26294)
 
 # Builds openwrt/openwrt main + PR #26294 (merge ubi and ubi2) and publishes a release.
-# Schedule is in UTC:  18:30 UTC = 00:00 IST,  06:30 UTC = 12:00 IST.
-# A build is skipped when neither upstream main nor the PR head changed since the last release.
+# Schedule is in UTC:  18:30 UTC = 00:00 IST (once a night).
+# A scheduled build runs only if the PR head changed (new push) since the last release.
+# Changes in upstream main alone do not trigger a build. Use "Run workflow" + force for that.
 
 on:
   schedule:
     - cron: '30 18 * * *'
-    - cron: '30 6 * * *'
   workflow_dispatch:
     inputs:
       force:
-        description: 'Build even if a release for these revisions already exists'
+        description: 'Build even if a release for this PR revision already exists'
         type: boolean
         default: false
 
@@ -62,8 +62,8 @@ jobs:
           if [ "$pr_state" = "closed" ] && [ "$pr_merged" != "true" ]; then
             echo "::warning::PR #${PR_NUMBER} was closed without merging, nothing to build."
             skip=true
-          elif gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "$FORCE" != "true" ]; then
-            echo "Release $tag already exists, nothing new to build."
+          elif [ "$FORCE" != "true" ] && gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq '.[].tagName' | grep -q -- "-${pr_sha::8}$"; then
+            echo "A release for PR head ${pr_sha::8} already exists, no new push to build."
             skip=true
           fi
 
